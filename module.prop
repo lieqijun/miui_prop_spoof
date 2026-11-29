@@ -1,0 +1,6 @@
+id=redmi_identity
+name=Redmi K60 身份
+version=v3.0
+versionCode=3
+author=local
+description=开机把整套机型身份统一成 Redmi K60 国行：所有分区的 brand/model/name + build.description + 8 个 build.fingerprint（Redmi / 23013RK75C / mondrian）。用于琴岛通 NFC 与检测环境。只改运行时属性，卸载模块即恢复。想改值就编辑 post-fs-data.sh 顶部的 BRAND/MODEL/NAME 三行后重刷。

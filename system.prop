@@ -1,0 +1,67 @@
+# ============================================================
+#  机型身份 + HyperOS 4 属性伪装   v2.0
+#  单行格式：键=值   以 # 开头的行会被忽略
+#  改完直接重启生效，不需要重新刷模块
+# ============================================================
+#
+#  【为什么是 Android 17 / HyperOS 4，而不是 Android 15】
+#
+#  ro.build.version.sdk = 37 是运行时决定的，改不了（改了就崩）。
+#  任何声称 Android 15 的指纹都会和 SDK 37 硬冲突，这是补属性
+#  消除不了的矛盾。唯一能自洽的方向就是 Android 17，而 HyperOS 4
+#  的底层正好是 Android 17，所以选它。
+#
+#  分支前缀字母随 Android 版本递增：S=12 T=13 U=14 V=15 W=16 X=17
+#  K60 的 HyperOS 3 是 OS3.0.1.0.VMNCNXM（V=Android 15，MN=mondrian），
+#  因此 Android 17 对应 XMNCNXM。
+#
+
+# ---------- 构建标识 ----------
+ro.build.flavor=mondrian-user
+ro.build.version.incremental=OS4.0.11.0.XMNCNXM
+ro.build.display.id=OS4.0.11.0.XMNCNXM
+ro.build.description=mondrian-user 17 CP2A.260605.016 OS4.0.11.0.XMNCNXM release-keys
+
+# ---------- 八个分区指纹：全部对齐同一串 ----------
+# 格式：brand/product/device:release/id/incremental:type/tags
+# id 沿用真实的 CP2A.260605.016（Android 17 的 AOSP 构建号），
+# 与 ro.build.id 一致，避免制造新的矛盾。
+ro.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+ro.system.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+ro.system_ext.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+ro.vendor.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+ro.vendor_dlkm.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+ro.odm.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+ro.product.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+ro.bootimage.build.fingerprint=Redmi/mondrian/mondrian:17/CP2A.260605.016/OS4.0.11.0.XMNCNXM:user/release-keys
+
+# ---------- HyperOS 版本标识（小米官方开发者文档取值）----------
+# 文档 pId=2161：HyperOS 上 version.name 恒为 V816、code 恒为 816，
+# 真正的版本靠 ro.mi.os.version.* 三个属性区分。
+# （旧版写的 V140 / 14 是编造值，任何真机都不会有）
+ro.miui.ui.version.name=V816
+ro.miui.ui.version.code=816
+ro.mi.os.version.code=4
+ro.mi.os.version.name=OS4.0
+ro.mi.os.version.incremental=OS4.0.11.0.XMNCNXM
+ro.miui.internal.storage=/data/miui/
+ro.miui.build.region=CN
+ro.miui.region=CN
+
+# ---------- 抹掉 LineageOS 身份痕迹 ----------
+# 写法「键=」（等号后什么都不写）表示清空该属性。
+# 脚本会先尝试 resetprop --delete 真删除，失败则置为空字符串。
+# 这五条比指纹矛盾更致命：任何应用读一条就知道是 LineageOS 24.0 nightly。
+#
+# 注意：LineageOS 的「关于手机」和 Updater 会读这些属性，
+# 清空后这两处可能显示异常。真出问题把下面几行注释掉重启即恢复。
+ro.lineage.version=
+ro.lineage.display.version=
+ro.lineage.build.version=
+ro.lineage.device=
+ro.lineage.releasetype=
+ro.lineagelegal.url=
+
+# ---------- 以下默认关闭，需要时去掉行首的 # ----------
+# ro.miui.cust_variant=cn
+# ro.miui.has_handy_mode_sf=1

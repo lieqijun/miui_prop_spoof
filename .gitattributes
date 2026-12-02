@@ -1,0 +1,4 @@
+# Android 的 sh / prop 必须是 LF，否则 resetprop 解析会带上 \r
+* text=auto eol=lf
+*.sh text eol=lf
+*.prop text eol=lf

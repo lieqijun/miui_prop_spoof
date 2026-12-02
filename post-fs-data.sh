@@ -1,31 +1,24 @@
 #!/system/bin/sh
-# ------------------------------------------------------------------
-# Redmi K60 身份模块 / redmi_identity  v3.0
+# ============================================================
+#  机型身份 + HyperOS 4 属性伪装   v2.0
 #
-# 作用：在 post-fs-data 阶段（zygote 启动之前）把整套机型身份统一成
-#       Redmi K60 国行。zygote 会把这些值读进 Build 类的静态字段，
-#       所以必须在这个阶段改，进系统后再改对已运行的进程无效。
+#  合并了原 redmi_identity v3.0 的全部功能：
+#    1) 八个分区的 brand / model / name 统一成 Redmi K60 国行
+#    2) system.prop 里的构建标识、八个指纹、HyperOS 属性
 #
-# 国行真实值来自 /odm/etc/build_CN.prop：
-#       ro.product.odm.brand = Redmi
-#       ro.product.odm.model = 23013RK75C
-#       ro.product.odm.name  = mondrian
+#  必须在 post-fs-data 阶段执行：zygote 会把属性读进 Build 类的
+#  静态字段，进系统后再改对已运行的进程无效。
 #
-# 改三块：
-#   1) 各分区的 brand / model / name（system、vendor、odm、product...）
-#   2) ro.build.description
-#   3) 8 个 build.fingerprint（第一段必须等于 brand，否则 fingerprint
-#      和 brand 对不上，检测工具一眼就能看出来）
-#
-# 想改值：只改下面 BRAND / MODEL / NAME 三个变量，重刷 + 重启即可。
-# 只改运行时属性，不动任何分区文件，卸载模块 + 重启完全恢复。
-# ------------------------------------------------------------------
+#  日志：/data/adb/miui_prop_spoof.log
+# ============================================================
 
 MODDIR=${0%/*}
-LOG="$MODDIR/apply.log"
+PROPS="$MODDIR/system.prop"
+LOG=/data/adb/miui_prop_spoof.log
 
-RP=resetprop
-command -v resetprop >/dev/null 2>&1 || RP=/data/adb/ksu/bin/resetprop
+export PATH="/data/adb/ksu/bin:/data/adb/magisk:/system/bin:/system/xbin:$PATH"
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG" 2>/dev/null; }
 
 # ====================== 只需要改这三行 ======================
 BRAND=Redmi
@@ -33,42 +26,112 @@ MODEL=23013RK75C
 NAME=mondrian
 # ==========================================================
 
-# ---------- 1) 各分区的 brand / model / name ----------
+ok=0
+fail=0
+cleared=0
+
+apply_prop() {
+    _k="$1"
+    _v="$2"
+
+    # ro.* 属性必须先 -n（不经过 property_service），否则会被拒绝
+    if command -v resetprop >/dev/null 2>&1; then
+        resetprop -n "$_k" "$_v" >/dev/null 2>&1 && return 0
+        resetprop "$_k" "$_v" >/dev/null 2>&1 && return 0
+    fi
+
+    if [ -x /data/adb/ksu/bin/ksud ]; then
+        /data/adb/ksu/bin/ksud resetprop "$_k" "$_v" >/dev/null 2>&1 && return 0
+    fi
+
+    setprop "$_k" "$_v" >/dev/null 2>&1 && return 0
+
+    return 1
+}
+
+# 清空一个属性：优先真删除，删不掉就置空字符串
+# （置空后 getprop 返回空，应用侧判断"非空"的逻辑同样能过）
+clear_prop() {
+    _k="$1"
+
+    if command -v resetprop >/dev/null 2>&1; then
+        resetprop --delete "$_k" >/dev/null 2>&1 && return 0
+        resetprop -d "$_k" >/dev/null 2>&1 && return 0
+        resetprop -n "$_k" "" >/dev/null 2>&1 && return 0
+    fi
+
+    if [ -x /data/adb/ksu/bin/ksud ]; then
+        /data/adb/ksu/bin/ksud resetprop --delete "$_k" >/dev/null 2>&1 && return 0
+        /data/adb/ksu/bin/ksud resetprop "$_k" "" >/dev/null 2>&1 && return 0
+    fi
+
+    return 1
+}
+
+: > "$LOG"
+log "===== v2.1 开始 ====="
+log "机型身份：$BRAND / $MODEL / $NAME"
+
+# ---------- 1) 八个分区的 brand / model / name ----------
 for P in "" ".odm" ".system" ".system_ext" ".product" ".vendor" ".bootimage" ".vendor_dlkm"; do
-    $RP -n "ro.product${P}.brand" "$BRAND"
-    $RP -n "ro.product${P}.model" "$MODEL"
-    $RP -n "ro.product${P}.name"  "$NAME"
+    for FIELD in brand model name; do
+        case "$FIELD" in
+            brand) V="$BRAND" ;;
+            model) V="$MODEL" ;;
+            name)  V="$NAME"  ;;
+        esac
+        K="ro.product${P}.${FIELD}"
+        if apply_prop "$K" "$V"; then
+            ok=$((ok + 1))
+        else
+            fail=$((fail + 1)); log "FAIL $K=$V"
+        fi
+    done
 done
-$RP -n ro.product.mod_device "$NAME"
 
-# ---------- 2) build.description ----------
-$RP -n ro.build.description "mondrian-user 15 AQ3A.250226.002 OS3.0.5.0.VMNCNXM release-keys"
+K=ro.product.mod_device
+if apply_prop "$K" "$NAME"; then ok=$((ok + 1)); else fail=$((fail + 1)); log "FAIL $K=$NAME"; fi
 
-# ---------- 3) fingerprint ----------
-# 主指纹 + 各分区指纹：统一成国行格式
-FP="Redmi/mondrian/mondrian:15/AQ3A.250226.002/OS3.0.5.0.VMNCNXM:user/release-keys"
-$RP -n ro.build.fingerprint             "$FP"
-$RP -n ro.bootimage.build.fingerprint   "$FP"
-$RP -n ro.odm.build.fingerprint         "$FP"
-$RP -n ro.product.build.fingerprint     "$FP"
-$RP -n ro.system_ext.build.fingerprint  "$FP"
-$RP -n ro.vendor.build.fingerprint      "$FP"
-$RP -n ro.vendor_dlkm.build.fingerprint "$FP"
+# ---------- 2) system.prop ----------
+# 支持两种写法：
+#   键=值    正常写入
+#   键=      清空该属性（用于抹掉 ROM 身份痕迹）
+if [ -f "$PROPS" ]; then
+    while IFS= read -r line; do
+        line=$(echo "$line" | tr -d '\r')
 
-# system 分区那条是 LineageOS 的 Android 17 指纹，只把第一段 brand 换成 Redmi，
-# 保留它自己的 product / build id，避免和 ro.build.id 产生新的矛盾
-$RP -n ro.system.build.fingerprint \
-    "Redmi/lineage_mondrian/mondrian:17/CP2A.260605.016/a88a3a638c:user/release-keys"
+        case "$line" in
+            ''|'#'*) continue ;;
+        esac
+        case "$line" in
+            *=*) ;;
+            *) continue ;;
+        esac
 
-# ---------- 记录结果（不影响功能） ----------
-{
-    echo "=== $(date) ==="
-    echo "brand        = $($RP ro.product.brand)"
-    echo "model        = $($RP ro.product.model)"
-    echo "name         = $($RP ro.product.name)"
-    echo "system.name  = $($RP ro.product.system.name)"
-    echo "mod_device   = $($RP ro.product.mod_device)"
-    echo "description  = $($RP ro.build.description)"
-    echo "fingerprint  = $($RP ro.build.fingerprint)"
-    echo "system.fp    = $($RP ro.system.build.fingerprint)"
-} > "$LOG" 2>&1
+        key=${line%%=*}
+        val=${line#*=}
+        key=$(echo "$key" | tr -d '[:space:]')
+        val=$(echo "$val" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+        [ -n "$key" ] || continue
+
+        if [ -z "$val" ]; then
+            if clear_prop "$key"; then
+                ok=$((ok + 1)); cleared=$((cleared + 1))
+            else
+                fail=$((fail + 1)); log "FAIL 清空 $key"
+            fi
+        else
+            if apply_prop "$key" "$val"; then
+                ok=$((ok + 1))
+            else
+                fail=$((fail + 1)); log "FAIL $key=$val"
+            fi
+        fi
+    done < "$PROPS"
+else
+    log "找不到 system.prop，跳过属性部分"
+fi
+
+log "完成：成功 $ok 项（其中清空 $cleared 项），失败 $fail 项"
+
+exit 0

@@ -1,6 +1,6 @@
-id=redmi_identity
-name=Redmi K60 身份
-version=v3.0
+id=miui_prop_spoof
+name=机型身份 + HyperOS 4 属性伪装
+version=v2.1
 versionCode=3
-author=local
-description=开机把整套机型身份统一成 Redmi K60 国行：所有分区的 brand/model/name + build.description + 8 个 build.fingerprint（Redmi / 23013RK75C / mondrian）。用于琴岛通 NFC 与检测环境。只改运行时属性，卸载模块即恢复。想改值就编辑 post-fs-data.sh 顶部的 BRAND/MODEL/NAME 三行后重刷。
+author=WorkBuddy
+description=v2.1：在 v2.0 基础上抹掉 5 条 ro.lineage.* 身份痕迹（支持「键=」清空写法）。v2.0 合并了原 redmi_identity：统一 Redmi K60 国行机型身份（八分区 brand/model/name）与八个分区指纹，并把 Android 17 系统伪装成 HyperOS 4（OS4.0.11.0.XMNCNXM），消除「指纹说 Android 15、SDK 说 37」的硬矛盾。同时补齐 ro.miui.* / ro.mi.os.* 让支付宝、拼多多等识别为小米设备并走 MiPush。属性值在 system.prop，机型三行在 post-fs-data.sh 顶部。

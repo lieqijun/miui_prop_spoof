@@ -1,6 +1,6 @@
 id=miui_prop_spoof
 name=机型身份 + HyperOS 4 属性伪装
-version=v2.1
-versionCode=3
+version=v2.2
+versionCode=4
 author=WorkBuddy
-description=v2.1：在 v2.0 基础上抹掉 5 条 ro.lineage.* 身份痕迹（支持「键=」清空写法）。v2.0 合并了原 redmi_identity：统一 Redmi K60 国行机型身份（八分区 brand/model/name）与八个分区指纹，并把 Android 17 系统伪装成 HyperOS 4（OS4.0.11.0.XMNCNXM），消除「指纹说 Android 15、SDK 说 37」的硬矛盾。同时补齐 ro.miui.* / ro.mi.os.* 让支付宝、拼多多等识别为小米设备并走 MiPush。属性值在 system.prop，机型三行在 post-fs-data.sh 顶部。
+description=v2.2：LineageOS 痕迹清理从「置空」改成「真删」。post-fs-data 阶段 resetprop --delete 对 ro.* 无效，只会把值清空、键名仍留在属性表里，getprop | grep lineage 照样能看到 6 行；改为开机后在 service.sh 里真删 9 条（6 条 ro.lineage.* + init.svc.vendor.lineage_health / init.svc_debug_pid.vendor.lineage_health / ro.boottime.vendor.lineage_health）。v2.1 抹掉了 5 条 ro.lineage.*；v2.0 合并了原 redmi_identity：统一 Redmi K60 国行机型身份（八分区 brand/model/name）与八个分区指纹，并把 Android 17 系统伪装成 HyperOS 4（OS4.0.11.0.XMNCNXM）。属性值在 system.prop，机型三行在 post-fs-data.sh 顶部。

@@ -1,12 +1,12 @@
-# 机型身份 + HyperOS 4 属性伪装 v2.1
+# 机型身份 + HyperOS 4 属性伪装 v2.2
 
 给非小米 ROM（LineageOS 等）统一机型身份，并把系统伪装成 HyperOS 4，让依赖 ROM 检测的应用识别为小米手机。
 
-v2.1 在 v2.0 基础上抹掉 5 条 `ro.lineage.*` 身份痕迹；v2.0 合并了原 `redmi_identity` v3.0 的全部功能，两个模块不要再同时装。
+v2.2 把 LineageOS 痕迹清理从「置空」改成「真删」——post-fs-data 阶段删不掉的那批属性，改到开机后在 `service.sh` 里处理，`getprop` 里彻底不留 `lineage` 字样。v2.1 抹掉了 5 条 `ro.lineage.*`；v2.0 合并了原 `redmi_identity` v3.0 的全部功能，两个模块不要再同时装。
 
 ## 下载
 
-到 [Releases](https://github.com/lieqijun/miui_prop_spoof/releases) 下载 `miui_prop_spoof_v2.1.zip`，在 KernelSU / Magisk 里「从本地安装」后重启。
+到 [Releases](https://github.com/lieqijun/miui_prop_spoof/releases) 下载 `miui_prop_spoof_v2.2.zip`，在 KernelSU / Magisk 里「从本地安装」后重启。
 
 ## 配套
 
@@ -46,6 +46,10 @@ ro.mi.os.version.incremental  = OS4.0.11.0.XMNCNXM
 
 **4) 抹掉 LineageOS 身份痕迹**
 
+分两步，因为两个阶段能做的事不一样。
+
+**post-fs-data（`system.prop`）—— 只能置空**
+
 ```
 ro.lineage.version=
 ro.lineage.display.version=
@@ -55,11 +59,29 @@ ro.lineage.releasetype=
 ro.lineagelegal.url=
 ```
 
-`system.prop` 里「键=」这种等号后留空的写法表示**清空该属性**：脚本先试 `resetprop --delete` 真删除，失败则置为空字符串。这些比指纹矛盾更致命——任何应用读一条 `ro.lineage.version` 就知道是 LineageOS 24.0 nightly。
+`system.prop` 里「键=」这种等号后留空的写法表示清空该属性。
 
-已实测：本机 KernelSU 的 `resetprop --delete` 可用，六条全部成功删除，`getprop` 返回空。
+> ⚠️ 实测发现：**这个阶段 `resetprop --delete` 对 `ro.*` 不生效**，会退化成 `resetprop -n "$k" ""`——值没了，但**键名还留在属性表里**，`getprop | grep -i lineage` 照样能匹配到 6 行。光靠这一步等于没做。
 
-> 还剩 `init.svc.vendor.lineage_health`、`ro.boottime.vendor.lineage_health` 这两个含 lineage 的属性没动。它们是 init 维护的服务状态，删了会被 init 重新写回，而且可能影响服务跟踪。应用一般不会去读这类 `init.svc.*` 属性。
+**service.sh（开机 25 秒后）—— 真删**
+
+开机之后 `--delete` 才真正把键从属性表里摘掉。`PURGE_LIST` 一共清 9 条：
+
+```
+ro.lineage.version                 ro.lineage.display.version
+ro.lineage.build.version           ro.lineage.device
+ro.lineage.releasetype             ro.lineagelegal.url
+init.svc.vendor.lineage_health     init.svc_debug_pid.vendor.lineage_health
+ro.boottime.vendor.lineage_health
+```
+
+后三条是 `init` 在服务启动时自己生成的，晚于 post-fs-data，那个阶段根本抓不到。
+
+**删 `init.svc.*` 安全吗？** 已实测：删掉后 `vendor.lineage.health` 服务 PID 不变、`IChargingControl` HAL 正常响应、充电控制照常工作。原因是 init 的服务状态存在内存里，`init.svc.*` 只是给外部看的镜像；全系统 rc 里也没有任何 `on property:init.svc.vendor.lineage_health` 触发。
+
+唯一要知道的：服务崩溃重启时 init 会把 `init.svc.*` 写回来。日常不会发生，下次开机 `service.sh` 再清一遍即可。
+
+> 可能的副作用：LineageParts 的「关于手机」读 `ro.lineage.version`，删掉后那一栏可能显示空白，不影响功能。
 
 ## 为什么是 Android 17 而不是 Android 15
 
@@ -79,7 +101,7 @@ ro.build.version.release = 17
 ## 安装
 
 1. **先卸载 `redmi_identity`**（KernelSU 管理器 → 模块 → 卸载），否则两个模块会抢同一批属性
-2. 模块 → 从本地安装 → 选择 `miui_prop_spoof_v2.1.zip`
+2. 模块 → 从本地安装 → 选择 `miui_prop_spoof_v2.2.zip`
 3. 重启
 
 ## 修改
@@ -98,7 +120,7 @@ cat /data/adb/miui_prop_spoof.log
 开机 25 秒后会追加一段校验，重点看这几行是否都是 `OK`：
 
 ```
-OK   已无带值的 lineage 属性
+OK   getprop 中已无任何 lineage 字样
 OK   指纹版本 17 == release 17
 OK   指纹 id == build.id
 OK   指纹 incremental == version.incremental
